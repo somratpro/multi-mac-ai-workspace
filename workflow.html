@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mac mini AI Dev Workflow — Visual Architecture</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: light;
+    }
+
+    body {
+      background-color: #f4f7fb;
+      background-image:
+        radial-gradient(circle at 14% 8%, rgba(14, 165, 233, 0.10), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(16, 185, 129, 0.09), transparent 34%),
+        radial-gradient(circle at 50% 82%, rgba(99, 102, 241, 0.07), transparent 42%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Clean light blueprint dot-grid background for the visual diagram */
+    .blueprint-grid {
+      background-image: radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    .light-panel {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 8px 30px -12px rgba(15, 23, 42, 0.08);
+    }
+
+    .light-card {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
+      transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .light-card:hover {
+      border-color: #64748b;
+      background: #f8fafc;
+    }
+
+    /* Accessible high-contrast focus ring */
+    :where(button, a, input):focus-visible {
+      outline: 2px solid #0284c7;
+      outline-offset: 2px;
+    }
+
+    /* Accessible visually-hidden utility */
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    /* Non-color-only active tab underline using border on pseudo-element */
+    [role="tab"] {
+      position: relative;
+    }
+
+    [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 10px 0;
+      border-block-end: 2px solid #0284c7;
+      border-radius: 9999px;
+    }
+
+    /* Flowing dash animation for active SVG tunnels */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+
+    .tunnel-active-dash {
+      stroke-dasharray: 6 8;
+      animation: dashFlow 0.9s linear infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .cursor-blink {
+      animation: blinkCursor 1s infinite;
+    }
+
+    @keyframes livePulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 currentColor; }
+      70% { transform: scale(1); box-shadow: 0 0 0 5px transparent; }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 transparent; }
+    }
+
+    .live-dot {
+      animation: livePulse 2s infinite;
+    }
+
+    @keyframes projectPop {
+      0% { transform: scale(0.92); opacity: 0; }
+      60% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-project-pop {
+      animation: projectPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tunnel-active-dash,
+      .cursor-blink,
+      .live-dot,
+      .animate-project-pop {
+        animation: none !important;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .light-panel,
+      .light-card {
+        border-color: CanvasText;
+      }
+      [role="tab"][aria-selected="true"]::after {
+        border-block-end-color: Highlight;
+      }
+    }
+
+    .terminal-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .terminal-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .terminal-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+
+<body class="font-sans antialiased selection:bg-sky-200 selection:text-slate-900 min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
+
+    <!-- ==================== 1. COMPACT VISUAL HEADER ==================== -->
+    <header class="light-panel rounded-3xl px-5 py-4 sm:px-7 sm:py-5 relative overflow-hidden">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            Mac mini AI Dev Workflow
+          </h1>
+
+          <!-- Visual mental-model flow -->
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-700 font-medium">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300">
+              <span aria-hidden="true">💻</span> Any Mac
+            </span>
+            <span class="text-sky-700 font-bold" aria-hidden="true">→</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300">
+              <span aria-hidden="true">🔐</span> Tailscale + SSH
+            </span>
+            <span class="text-emerald-700 font-bold" aria-hidden="true">→</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300">
+              <span aria-hidden="true">🖥️</span> Mac mini (24/7)
+            </span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            id="copy-prompt-btn"
+            type="button"
+            onclick="copySetupPrompt()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl bg-white hover:bg-slate-50 text-slate-900 border-2 border-slate-300 hover:border-slate-500 font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-sky-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span id="copy-prompt-label">Copy Setup Prompt</span>
+          </button>
+
+          <button
+            id="demo-btn"
+            type="button"
+            onclick="toggleDemo()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <svg id="demo-icon-play" class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="demo-icon-stop" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            <span id="demo-btn-label">Play Story</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="space-y-6">
+      <!-- ==================== 2. VISUAL 4-STEP STORYBOARD ==================== -->
+      <section aria-label="4-step workflow story" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          id="story-step-0"
+          type="button"
+          onclick="runStoryStep(0)"
+          class="story-step light-card rounded-2xl p-3 text-left flex items-center gap-3 cursor-pointer"
+        >
+          <span class="w-9 h-9 rounded-xl bg-sky-50 border border-sky-300 text-sky-700 flex items-center justify-center shrink-0 text-base" aria-hidden="true">📁</span>
+          <div class="min-w-0">
+            <div class="text-[11px] font-mono text-sky-700 font-bold">1. Create</div>
+            <div class="text-xs font-semibold text-slate-900 truncate">s-new pulse-app</div>
+          </div>
+        </button>
+
+        <button
+          id="story-step-1"
+          type="button"
+          onclick="runStoryStep(1)"
+          class="story-step light-card rounded-2xl p-3 text-left flex items-center gap-3 cursor-pointer"
+        >
+          <span class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-300 text-amber-700 flex items-center justify-center shrink-0 text-base" aria-hidden="true">⚡</span>
+          <div class="min-w-0">
+            <div class="text-[11px] font-mono text-amber-800 font-bold">2. Work at Office</div>
+            <div class="text-xs font-semibold text-slate-900 truncate">Live AI on Mac mini</div>
+          </div>
+        </button>
+
+        <button
+          id="story-step-2"
+          type="button"
+          onclick="runStoryStep(2)"
+          class="story-step light-card rounded-2xl p-3 text-left flex items-center gap-3 cursor-pointer"
+        >
+          <span class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 flex items-center justify-center shrink-0 text-base" aria-hidden="true">🚶</span>
+          <div class="min-w-0">
+            <div class="text-[11px] font-mono text-rose-700 font-bold">3. Leave Office</div>
+            <div class="text-xs font-semibold text-slate-900 truncate">Mac mini stays alive</div>
+          </div>
+        </button>
+
+        <button
+          id="story-step-3"
+          type="button"
+          onclick="runStoryStep(3)"
+          class="story-step light-card rounded-2xl p-3 text-left flex items-center gap-3 cursor-pointer"
+        >
+          <span class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-700 flex items-center justify-center shrink-0 text-base" aria-hidden="true">🚀</span>
+          <div class="min-w-0">
+            <div class="text-[11px] font-mono text-emerald-700 font-bold">4. Open Laptop</div>
+            <div class="text-xs font-semibold text-slate-900 truncate">Same exact screen</div>
+          </div>
+        </button>
+      </section>
+
+      <!-- ==================== 3. HERO GRAPHICAL ARCHITECTURE MAP ==================== -->
+      <section aria-label="Interactive visual architecture" class="light-panel blueprint-grid rounded-3xl p-4 sm:p-6 space-y-4">
+        <!-- Compact Live Route Pill -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs font-mono font-semibold text-slate-600 uppercase tracking-wider">
+            Interactive Map
+          </span>
+          <div
+            id="connection-status-pill"
+            class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-300 text-xs font-mono font-semibold text-slate-800 shadow-sm"
+          >
+            <span id="status-pill-dot" class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
+            <span id="status-pill-text">Office Mac → claude-my-saas</span>
+          </div>
+        </div>
+
+        <!-- 3-Column Visual Diagram with SVG Flow Lines -->
+        <div id="diagram-container" class="relative grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+
+          <!-- Dynamic Animated SVG Layer (Desktop) -->
+          <svg
+            id="architecture-svg"
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 w-full h-full hidden lg:block z-10 overflow-visible"
+          >
+            <g id="svg-inactive-paths"></g>
+            <g id="svg-active-paths"></g>
+            <g id="svg-packets"></g>
+          </svg>
+
+          <!-- ===== ZONE 1 (LEFT): YOUR 3 MACS ===== -->
+          <div class="lg:col-span-3 flex flex-col justify-between gap-3 relative z-20">
+            <h2 class="text-xs font-mono uppercase tracking-wider text-slate-700 font-bold px-1">1. Where You Sit</h2>
+
+            <div class="space-y-3 flex-1 flex flex-col justify-center">
+              <!-- Mac mini (Main Computer) -->
+              <button
+                id="mac-card-main"
+                type="button"
+                onclick="selectMac('main')"
+                class="mac-card light-card w-full p-3.5 rounded-2xl flex items-center gap-3.5 text-left cursor-pointer"
+              >
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-300 flex items-center justify-center text-emerald-700 shrink-0">
+                  <!-- Sleek Mac mini Hardware Icon -->
+                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="8" width="18" height="7" rx="2.5"/>
+                    <path d="M7 15v1.5M17 15v1.5"/>
+                    <circle cx="17.5" cy="11.5" r="0.9" fill="currentColor"/>
+                    <path d="M6.5 11.5h5"/>
+                  </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-900 truncate">Mac mini</h3>
+                    <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">LOCAL</span>
+                  </div>
+                  <div class="mac-active-label hidden text-[11px] font-mono mt-0.5">● ACTIVE</div>
+                </div>
+              </button>
+
+              <!-- Office Mac -->
+              <button
+                id="mac-card-office"
+                type="button"
+                onclick="selectMac('office')"
+                class="mac-card light-card w-full p-3.5 rounded-2xl flex items-center gap-3.5 text-left cursor-pointer"
+              >
+                <div class="w-12 h-12 rounded-xl bg-sky-50 border border-sky-300 flex items-center justify-center text-sky-700 shrink-0">
+                  <!-- iMac / Studio Display Icon -->
+                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="14" rx="2"/>
+                    <path d="M8 21h8M12 17v4"/>
+                  </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-900 truncate">Office Mac</h3>
+                    <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-300">SSH</span>
+                  </div>
+                  <div class="mac-active-label hidden text-[11px] font-mono mt-0.5">● ACTIVE</div>
+                </div>
+              </button>
+
+              <!-- Laptop Mac -->
+              <button
+                id="mac-card-laptop"
+                type="button"
+                onclick="selectMac('laptop')"
+                class="mac-card light-card w-full p-3.5 rounded-2xl flex items-center gap-3.5 text-left cursor-pointer"
+              >
+                <div class="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-300 flex items-center justify-center text-indigo-700 shrink-0">
+                  <!-- MacBook Icon -->
+                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10H4V6z"/>
+                    <path d="M2 18h20"/>
+                  </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-900 truncate">Laptop Mac</h3>
+                    <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-300">SSH</span>
+                  </div>
+                  <div class="mac-active-label hidden text-[11px] font-mono mt-0.5">● ACTIVE</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mobile Arrow -->
+          <div class="flex lg:hidden justify-center -my-2 text-slate-500 font-bold" aria-hidden="true">↓</div>
+
+          <!-- ===== ZONE 2 (CENTER): ENCRYPTED BRIDGE ===== -->
+          <div class="lg:col-span-3 flex flex-col justify-center relative z-20">
+            <div id="transport-bridge" class="light-card rounded-3xl p-4 sm:p-5 text-center space-y-4">
+              <div class="flex flex-col items-center gap-2">
+                <div id="bridge-orb" class="w-14 h-14 rounded-2xl bg-sky-50 border-2 border-sky-300 flex items-center justify-center text-sky-700">
+                  <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="5" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>
+                    <path d="M7 12h10M12 7v10"/>
+                  </svg>
+                </div>
+                <span id="transport-mode-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-sky-100 text-sky-800 border border-sky-300">
+                  Tailscale + SSH
+                </span>
+              </div>
+
+              <!-- 3 Visual Icon Chips -->
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <div id="bridge-tailscale" class="rounded-xl p-2 bg-slate-50 border border-slate-300 flex flex-col items-center gap-1">
+                  <span class="text-sm" aria-hidden="true">🕸️</span>
+                  <span class="text-[10px] font-mono font-semibold text-slate-700">Private</span>
+                </div>
+                <div id="bridge-ssh" class="rounded-xl p-2 bg-slate-50 border border-slate-300 flex flex-col items-center gap-1">
+                  <span class="text-sm" aria-hidden="true">🔑</span>
+                  <span class="text-[10px] font-mono font-semibold text-slate-700">No Pass</span>
+                </div>
+                <div class="rounded-xl p-2 bg-slate-50 border border-slate-300 flex flex-col items-center gap-1">
+                  <span class="text-sm" aria-hidden="true">⚡</span>
+                  <span class="text-[10px] font-mono font-semibold text-slate-700">No Video</span>
+                </div>
+              </div>
+
+              <div id="bridge-caption" class="text-[11px] font-mono font-medium text-slate-700 pt-2 border-t border-slate-200">
+                Keystrokes only → Native speed
+              </div>
+            </div>
+          </div>
+
+          <!-- Mobile Arrow -->
+          <div class="flex lg:hidden justify-center -my-2 text-slate-500 font-bold" aria-hidden="true">↓</div>
+
+          <!-- ===== ZONE 3 (RIGHT): ALWAYS-ON MAC MINI SERVER ===== -->
+          <div class="lg:col-span-6 relative z-20">
+            <div class="bg-white rounded-3xl p-4 sm:p-5 h-full flex flex-col justify-between gap-4 border-2 border-emerald-400 shadow-sm relative overflow-hidden">
+              <!-- Server Chassis Header -->
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-700 flex items-center justify-center" aria-hidden="true">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                      <rect x="3" y="8" width="18" height="7" rx="2.5"/>
+                      <circle cx="17.5" cy="11.5" r="0.9" fill="currentColor"/>
+                      <path d="M6.5 11.5h5"/>
+                    </svg>
+                  </span>
+                  <h2 class="text-sm font-bold text-slate-900">Mac mini Server</h2>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-[11px] font-mono font-semibold text-emerald-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 live-dot text-emerald-500"></span>
+                  24/7 AWAKE
+                </span>
+              </div>
+
+              <!-- TOP SHELF: Central ~/Projects/ Folder -->
+              <div class="rounded-2xl p-3 bg-slate-50 border border-slate-300 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-mono font-bold text-sky-800 flex items-center gap-1.5">
+                    <span aria-hidden="true">📂</span> ~/Projects/
+                  </span>
+                  <form id="new-project-form" onsubmit="handleCreateProject(event)" class="flex items-center gap-1.5">
+                    <label for="new-project-input" class="visually-hidden">New project name</label>
+                    <input
+                      id="new-project-input"
+                      type="text"
+                      maxlength="24"
+                      placeholder="new-app"
+                      autocomplete="off"
+                      class="w-28 sm:w-32 px-2.5 py-1 rounded-lg bg-white border border-slate-400 text-xs font-mono text-slate-900 placeholder-slate-500 focus:border-sky-600"
+                    />
+                    <button
+                      type="submit"
+                      class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-mono font-semibold cursor-pointer"
+                    >
+                      + s-new
+                    </button>
+                  </form>
+                </div>
+
+                <div id="projects-list" class="flex flex-wrap gap-2">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <!-- BOTTOM SHELF: 3 Live AI Pods (Visual Cards) -->
+              <div class="space-y-2">
+                <span class="block text-[11px] font-mono uppercase tracking-wider font-bold text-slate-700 px-1">3 Persistent tmux Pods</span>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <!-- Claude Code -->
+                  <button
+                    id="agent-card-claude"
+                    type="button"
+                    onclick="selectAgent('claude')"
+                    class="agent-card light-card rounded-2xl p-3 text-left flex sm:flex-col justify-between gap-2 cursor-pointer"
+                  >
+                    <div class="flex items-center justify-between gap-2 w-full">
+                      <span class="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 font-mono font-bold text-xs flex items-center justify-center">CL</span>
+                      <span class="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-amber-800">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-600 live-dot text-amber-500"></span>
+                        LIVE
+                      </span>
+                    </div>
+                    <div>
+                      <h3 class="text-xs font-bold text-slate-900">Claude Code</h3>
+                      <div id="agent-cmd-claude" class="text-[11px] font-mono font-semibold text-amber-800 mt-0.5">s-claude</div>
+                      <div id="agent-attach-claude" class="text-[10px] font-mono text-slate-600 mt-0.5">detached</div>
+                    </div>
+                  </button>
+
+                  <!-- OpenAI Codex -->
+                  <button
+                    id="agent-card-codex"
+                    type="button"
+                    onclick="selectAgent('codex')"
+                    class="agent-card light-card rounded-2xl p-3 text-left flex sm:flex-col justify-between gap-2 cursor-pointer"
+                  >
+                    <div class="flex items-center justify-between gap-2 w-full">
+                      <span class="w-8 h-8 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-800 font-mono font-bold text-xs flex items-center justify-center">CX</span>
+                      <span class="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-800">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 live-dot text-emerald-500"></span>
+                        LIVE
+                      </span>
+                    </div>
+                    <div>
+                      <h3 class="text-xs font-bold text-slate-900">OpenAI Codex</h3>
+                      <div id="agent-cmd-codex" class="text-[11px] font-mono font-semibold text-emerald-800 mt-0.5">s-codex</div>
+                      <div id="agent-attach-codex" class="text-[10px] font-mono text-slate-600 mt-0.5">detached</div>
+                    </div>
+                  </button>
+
+                  <!-- Google Antigravity -->
+                  <button
+                    id="agent-card-agy"
+                    type="button"
+                    onclick="selectAgent('agy')"
+                    class="agent-card light-card rounded-2xl p-3 text-left flex sm:flex-col justify-between gap-2 cursor-pointer"
+                  >
+                    <div class="flex items-center justify-between gap-2 w-full">
+                      <span class="w-8 h-8 rounded-xl bg-indigo-100 border border-indigo-300 text-indigo-800 font-mono font-bold text-xs flex items-center justify-center">AG</span>
+                      <span class="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-indigo-800">
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 live-dot text-indigo-500"></span>
+                        LIVE
+                      </span>
+                    </div>
+                    <div>
+                      <h3 class="text-xs font-bold text-slate-900">Antigravity</h3>
+                      <div id="agent-cmd-agy" class="text-[11px] font-mono font-semibold text-indigo-800 mt-0.5">s-agy</div>
+                      <div id="agent-attach-agy" class="text-[10px] font-mono text-slate-600 mt-0.5">detached</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. LIVE SCREEN PREVIEW & NATIVE APPS ==================== -->
+      <section aria-label="Live Session and Native Apps" class="light-panel rounded-3xl overflow-hidden">
+        <!-- Window Top Bar + Accessible Tabs -->
+        <div class="px-4 sm:px-6 py-3 bg-slate-100 border-b border-slate-300 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            </div>
+            <span id="terminal-window-title" class="font-mono text-xs font-medium text-slate-800 truncate">
+              office-mac → s-claude my-saas
+            </span>
+          </div>
+
+          <div role="tablist" aria-label="Session view" class="inline-flex gap-1 p-1 rounded-xl bg-slate-200 border border-slate-300">
+            <button
+              id="tab-btn-terminal"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              tabindex="0"
+              onclick="switchPanelTab('terminal')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-900 bg-white shadow-sm cursor-pointer transition-colors"
+            >
+              Live Screen
+            </button>
+            <button
+              id="tab-btn-gui"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              tabindex="-1"
+              onclick="switchPanelTab('gui')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 cursor-pointer transition-colors"
+            >
+              4 Native Apps
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 1: COMPACT LIVE SESSION (LIGHT MODE) -->
+        <div id="panel-terminal" role="tabpanel" aria-labelledby="tab-btn-terminal" tabindex="0">
+          <div class="bg-white">
+            <!-- Minimal tmux strip -->
+            <div id="tmux-status-bar" class="px-4 sm:px-6 py-1.5 border-b flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-semibold">
+              <div class="flex items-center gap-3">
+                <span id="tmux-bar-session" class="font-bold">[claude-my-saas]</span>
+                <span id="tmux-bar-dir" class="text-slate-700">~/Projects/my-saas</span>
+              </div>
+              <span id="tmux-bar-client">attached: office-mac</span>
+            </div>
+
+            <!-- Output Log -->
+            <div id="terminal-log" class="terminal-scroll p-4 sm:p-5 font-mono text-xs leading-relaxed h-36 overflow-y-auto space-y-1.5 bg-slate-50/70">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Interactive Prompt Bar -->
+            <div class="px-4 sm:px-6 py-3 bg-slate-100 border-t border-slate-300 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <form onsubmit="handleTerminalPrompt(event)" class="flex-1 flex items-center gap-2">
+                <label for="term-prompt-input" class="visually-hidden">Send prompt to active AI session</label>
+                <span id="term-input-prefix" class="font-mono text-xs font-bold text-amber-700 shrink-0">claude ❯</span>
+                <input
+                  id="term-prompt-input"
+                  type="text"
+                  placeholder="Type anything, then switch Macs to see it stay..."
+                  class="w-full bg-white border border-slate-400 rounded-xl px-3 py-1.5 font-mono text-xs text-slate-900 placeholder-slate-500 focus:border-sky-600"
+                />
+                <button
+                  type="submit"
+                  class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shrink-0 cursor-pointer"
+                >
+                  Send
+                </button>
+              </form>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="sendQuickPrompt('Run tests')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-[11px] font-mono font-medium text-slate-800 border border-slate-300 cursor-pointer">▶ Run tests</button>
+                <button type="button" onclick="sendQuickPrompt('Check git status')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-[11px] font-mono font-medium text-slate-800 border border-slate-300 cursor-pointer">⎇ Git status</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 2: 4 NATIVE APPS (ICON-FIRST, LIGHT MODE) -->
+        <div id="panel-gui" role="tabpanel" aria-labelledby="tab-btn-gui" hidden="until-found">
+          <div class="p-4 sm:p-6 bg-slate-50">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="light-card rounded-2xl p-4 space-y-2 border-t-4 border-t-sky-600">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg" aria-hidden="true">🟦</span>
+                  <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-sky-100 text-sky-800">NATIVE UI</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900">VS Code</h3>
+                <div class="font-mono text-[11px] text-slate-700 bg-slate-100 rounded-lg p-2 border border-slate-300">
+                  Remote-SSH → <span class="font-bold text-sky-800">main-mac</span>
+                </div>
+              </div>
+
+              <div class="light-card rounded-2xl p-4 space-y-2 border-t-4 border-t-amber-600">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg" aria-hidden="true">🟧</span>
+                  <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">SSH HOST</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900">Claude Desktop</h3>
+                <div class="font-mono text-[11px] text-slate-700 bg-slate-100 rounded-lg p-2 border border-slate-300">
+                  Code → SSH → <span class="font-bold text-amber-800">main-mac</span>
+                </div>
+              </div>
+
+              <div class="light-card rounded-2xl p-4 space-y-2 border-t-4 border-t-emerald-600">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg" aria-hidden="true">🟩</span>
+                  <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">SSH HOST</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900">Codex Desktop</h3>
+                <div class="font-mono text-[11px] text-slate-700 bg-slate-100 rounded-lg p-2 border border-slate-300">
+                  Connections → <span class="font-bold text-emerald-800">main-mac</span>
+                </div>
+              </div>
+
+              <div class="light-card rounded-2xl p-4 space-y-2 border-t-4 border-t-indigo-600">
+                <div class="flex items-center justify-between">
+                  <span class="text-lg" aria-hidden="true">🟪</span>
+                  <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">TMUX + WEB</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900">Antigravity</h3>
+                <div class="font-mono text-[11px] text-slate-700 bg-slate-100 rounded-lg p-2 border border-slate-300">
+                  <span class="font-bold text-indigo-800">s-agy <span class="gui-proj-name">my-saas</span></span> / Remote
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. MULTI-MAC VISUAL SETUP GUIDE ==================== -->
+      <section aria-label="How to set up on multiple Macs" class="light-panel rounded-3xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">How to Set Up on Multiple Macs</h2>
+            <span class="px-2.5 py-0.5 rounded-full bg-sky-100 border border-sky-300 text-[11px] font-mono font-semibold text-sky-800">
+              AI-Automated
+            </span>
+          </div>
+          <span class="text-xs font-mono text-slate-600">1 Prompt on Mac mini → Auto-generates Prompt for Other Macs</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Step 1: Main Mac mini -->
+          <div class="light-card rounded-2xl p-4 flex flex-col justify-between gap-3 border-t-4 border-t-emerald-600">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-xs font-bold text-slate-900">
+                  <span class="w-6 h-6 rounded-full bg-emerald-600 text-white font-mono text-xs flex items-center justify-center">1</span>
+                  On Mac mini
+                </span>
+                <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">ONCE</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onclick="copySetupPrompt()"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <span aria-hidden="true">📋</span> Copy Prompt
+                </button>
+                <span class="text-xs font-medium text-slate-700">→ Paste in AI agent</span>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">⚡ No Sleep</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">🕸️ Tailscale</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">🔐 SSH</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">🪟 tmux</span>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 text-[11px] font-mono font-semibold text-emerald-800">
+              ↳ Gives you a Client Prompt
+            </div>
+          </div>
+
+          <!-- Step 2: Office & Laptop Macs -->
+          <div class="light-card rounded-2xl p-4 flex flex-col justify-between gap-3 border-t-4 border-t-sky-600">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-xs font-bold text-slate-900">
+                  <span class="w-6 h-6 rounded-full bg-sky-600 text-white font-mono text-xs flex items-center justify-center">2</span>
+                  On Office &amp; Laptop
+                </span>
+                <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-sky-100 text-sky-800">EACH MAC</span>
+              </div>
+
+              <div class="text-xs font-medium text-slate-800 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5">
+                Paste <strong>Client Prompt</strong> → Enter password once
+              </div>
+
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">🕸️ Tailscale</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">🔑 SSH Key</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">🏷️ main-mac</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-[11px] font-mono text-slate-800">⌨️ s-* cmds</span>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 text-[11px] font-mono font-semibold text-sky-800">
+              ↳ Passwordless SSH ready
+            </div>
+          </div>
+
+          <!-- Step 3: Code From Anywhere -->
+          <div class="light-card rounded-2xl p-4 flex flex-col justify-between gap-3 border-t-4 border-t-indigo-600">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-2 text-xs font-bold text-slate-900">
+                  <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-mono text-xs flex items-center justify-center">3</span>
+                  Code Anywhere
+                </span>
+                <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">DAILY USE</span>
+              </div>
+
+              <div class="space-y-1.5 font-mono text-[11px]">
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1">
+                  <span class="text-slate-600">Terminal</span>
+                  <span class="font-bold text-slate-900">s-claude / s-codex / s-agy</span>
+                </div>
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1">
+                  <span class="text-slate-600">GUI Apps</span>
+                  <span class="font-bold text-indigo-800">SSH → main-mac</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 text-[11px] font-mono font-semibold text-indigo-800">
+              ↳ Same live screen on all Macs
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Centralized Polite Live Region Toast -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300"
+  >
+    <div class="bg-slate-900 text-white rounded-2xl px-4 py-2.5 border border-slate-700 shadow-xl flex items-center gap-2 text-xs font-medium">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toast-message"></span>
+    </div>
+  </div>
+
+  <!-- Embedded Self-Contained Setup Prompt (from PROMPT.md) -->
+  <script type="text/plain" id="embedded-setup-prompt">
+You are setting up THIS Mac as my central, always-on development server so I can work on any existing or brand-new project from any of my Macs with the exact same live sessions across three AI agents: Claude Code (`claude`), OpenAI Codex (`codex`), and Google Antigravity (`agy`).
+
+Core Automation Rules:
+
+- Automate EVERY download, installation, service start, and configuration via CLI/Homebrew—never ask me to manually download installers or edit config files.
+- Only pause for my input when strictly required by macOS or authentication (entering my `sudo` password, approving a macOS System Settings toggle if CLI is blocked, or clicking "Connect" in a browser tab you open for me).
+- Homebrew is already installed on this Mac, while `tmux` and `tailscale` may not be installed yet—install and configure both via Homebrew automatically.
+- Each agent must have its own persistent `tmux` session (global or per-project) so every Mac attaches to the exact same live session for the same app.
+- Any new project started from scratch (from this Mac OR from any client Mac) must be created directly on THIS main Mac inside my projects root folder and initialized with Git.
+- Never overwrite existing config files destructively; create a `.bak` backup before modifying and keep all shell/config edits idempotent.
+- Never include private SSH keys or passwords in the final Client Mac Setup Prompt.
+
+Execute these steps in order and verify each one before moving on:
+
+### Step 1: Always-On Server Power Settings
+
+1. Configure AC power settings so this Mac stays awake and reachable over the network while letting the display sleep, with Wake for Network Access and auto-restart after power failure enabled:
+   `sudo pmset -c sleep 0 disksleep 0 displaysleep 10 womp 1 autorestart 1`
+2. Verify with `pmset -g custom` that `sleep` is `0` under AC Power.
+
+### Step 2: Automated Tailscale Private Network (via Homebrew)
+
+1. Check if Tailscale is already installed and connected (`tailscale status` or `/Applications/Tailscale.app/Contents/MacOS/Tailscale status`).
+2. If not installed, automate installation via Homebrew (do NOT ask me to download a `.pkg` manually):
+   - Run `brew install --formula tailscale`
+   - Start it as a background system LaunchDaemon so it survives reboots: `sudo brew services start tailscale`
+   - Wait 2 seconds for `tailscaled` to initialize.
+3. If not yet authenticated to a tailnet:
+   - Run `sudo tailscale up --timeout=5s` so it does not hang the terminal.
+   - Extract the `https://login.tailscale.com/a/...` URL from the command output or from `tailscale status --json` (`AuthURL`).
+   - Automatically open it in my browser with `open "<AUTH_URL>"`, print the URL as a fallback, and pause briefly only for me to click Connect.
+4. Once connected, verify with `tailscale ip -4` and `tailscale status`, and record this Mac's Tailscale IPv4 (`100.x.x.x`) and MagicDNS hostname.
+
+### Step 3: Enable macOS OpenSSH Server (Remote Login)
+
+1. Check if SSH is already listening on port 22 (`nc -z 127.0.0.1 22`).
+2. If not listening, try `sudo systemsetup -setremotelogin on`.
+   - If macOS blocks it due to Full Disk Access, automatically open the Sharing pane with `open "x-apple.systempreferences:com.apple.Sharing-Settings.extension"`, pause for me to flip **Remote Login** ON, and re-verify `nc -z 127.0.0.1 22`.
+3. Ensure `~/.ssh` exists (`chmod 700 ~/.ssh`) and `~/.ssh/authorized_keys` exists (`chmod 600 ~/.ssh/authorized_keys`).
+
+### Step 4: Install & Configure `tmux` via Homebrew
+
+1. Verify Homebrew works (`brew --version`), then install `tmux` if missing: `brew install tmux`.
+2. Verify with `tmux -V`.
+3. Back up `~/.tmux.conf` to `~/.tmux.conf.bak` if it exists, then write a clean `~/.tmux.conf` tuned for a native macOS feel across multiple screen sizes:
+   - `set -g mouse on`
+   - `set -g history-limit 50000`
+   - `set -sg escape-time 10`
+   - `set -g focus-events on`
+   - `set -g default-terminal "tmux-256color"`
+   - `set -g window-size latest`
+   - `set -g status-position top`
+   - `set -g renumber-windows on`
+4. Verify the config loads cleanly with zero syntax errors.
+
+### Step 5: Fix PATH for Interactive & Non-Interactive SSH Shells
+
+1. Detect exact locations of `brew` (`/opt/homebrew/bin` or `/usr/local/bin`), `tailscale`, `node`, `npm`, `tmux`, `claude`, `codex`, and `agy` on this Mac.
+2. Back up and add a single idempotent PATH block (wrapped in `# >>> main-mac-agent-env >>>` / `# <<< main-mac-agent-env <<<` markers) to `~/.zshenv`, `~/.zprofile`, and `~/.zshrc` so Homebrew, `~/.local/bin`, and global agent binaries are always available in BOTH login shells and non-interactive SSH sessions (required by ChatGPT/Codex Desktop App SSH, Claude Desktop SSH, and VS Code Remote-SSH).
+3. Verify with both:
+   - `zsh -c 'which brew tailscale tmux git node claude codex agy'`
+   - `zsh -lc 'which brew tailscale tmux git node claude codex agy'`
+
+### Step 6: Projects Root + Persistent Multi-Agent Session & Project Manager (`agent-dev`)
+
+1. Detect my existing projects folder (check `~/Projects`, `~/Developer`, `~/Code` in that order; if none exist, create and use `~/Projects` automatically without pausing, and note the chosen path).
+2. Create `~/.local/bin` if needed and write an executable bash script at `~/.local/bin/agent-dev` (`chmod +x ~/.local/bin/agent-dev`) with `PROJECTS_DIR` set to that path. Implement these subcommands:
+   - `agent-dev new <project-name> [claude|codex|agy]`
+     - Validate `<project-name>` (allow letters, numbers, `.`, `_`, `-`; reject path traversal like `..` or `/`).
+     - Create `"$PROJECTS_DIR/$project_name"` on THIS main Mac (`mkdir -p`).
+     - Run `git init` inside the folder if `.git` does not already exist.
+     - Print confirmation with the full path on this main Mac.
+     - If an agent (`claude`, `codex`, or `agy`) was passed as the optional argument, immediately create and attach to its persistent `tmux` session (`<prefix>-<sanitized-project>`) inside that new folder. Otherwise print the ready-to-run commands (`s-claude <project>`, `s-codex <project>`, `s-agy <project>`).
+   - `agent-dev <claude|codex|agy> [project-name-or-path]`
+     - Map agent to command & session prefix: `claude` -> `claude` (`claude`), `codex` -> `codex` (`codex`), `agy` -> `agy` (`antigravity`).
+     - If no project argument is given: use session name `claude`, `codex`, or `antigravity` in `"$PROJECTS_DIR"`.
+     - If a project argument is given:
+       - If it is an existing directory path or `"$PROJECTS_DIR/$arg"` exists, use that directory.
+       - If it does NOT exist yet, ask interactively: `Project '<arg>' does not exist in $PROJECTS_DIR. Create it on main-mac and initialize Git? [y/N]`. If `y`, create `"$PROJECTS_DIR/$arg"`, run `git init`, and continue; otherwise exit cleanly.
+       - Sanitize the project folder name (replace dots, spaces, and colons with `-`) and set session name to `<prefix>-<sanitized-project>`.
+     - If the `tmux` session already exists: attach with `tmux attach-session -d -t "$SESSION"` (`-d` detaches older client screen sizes so it resizes natively to whichever Mac is connecting now).
+     - If it does not exist: create a detached `tmux` session in the target directory running the user's login shell, launch the agent inside it via `tmux send-keys -t "$SESSION" "<agent-cmd>" C-m`, and attach to it (so exiting/restarting the agent keeps the `tmux` shell alive).
+   - `agent-dev projects` — List existing project directories in `"$PROJECTS_DIR"`.
+   - `agent-dev list` — Run `tmux ls` (or print `"No active agent sessions."` if none exist).
+3. Add matching zsh functions to `~/.zshrc` on THIS main Mac (wrapped in idempotent markers):
+   - `s-new() { agent-dev new "$@"; }`
+   - `s-claude() { agent-dev claude "$@"; }`
+   - `s-codex() { agent-dev codex "$@"; }`
+   - `s-agy() { agent-dev agy "$@"; }`
+   - `s-projects() { agent-dev projects; }`
+   - `s-list() { agent-dev list; }`
+4. Verify with `bash -n ~/.local/bin/agent-dev` and `zsh -lc 's-list && s-projects'`.
+
+### Step 7: Verify All 3 AI Agents on This Server Mac
+
+1. Check installation and version of:
+   - **Claude Code:** `claude --version`
+   - **Codex CLI:** `codex --version` (required on this server's PATH for both CLI and ChatGPT/Codex Desktop App SSH)
+   - **Antigravity CLI:** `agy --version`
+2. Report any agent that is missing or not authenticated (and install/authenticate if I confirm).
+3. If `agy` is installed, check `agy remote-control status` and remind me to keep **Settings -> Application -> Remote Control** enabled in Antigravity Desktop so Antigravity GUI sessions sync across devices too.
+
+### Step 8: Generate the Automated Client Mac Setup Prompt (Final Deliverable)
+
+Once all steps above pass verification, output a single, self-contained, copy-pasteable prompt inside a Markdown code block titled **"Client Mac Setup Prompt"**.
+Pre-fill it with the actual values detected from this Mac (`SERVER_USER`, `TAILSCALE_IP`, `TAILSCALE_HOST`, `SSH_ALIAS="main-mac"`, `PROJECTS_DIR`, and server `$HOME`), and instruct the agent on my other Macs to automate everything so I only enter my password (and click Connect if Tailscale login is needed):
+
+1. Check if Tailscale is installed and connected; if missing, automatically install and start it via Homebrew (`brew install --formula tailscale && sudo brew services start tailscale`), run `sudo tailscale up --timeout=5s`, auto-open the `AuthURL` in the browser with `open "<AUTH_URL>"` if login is needed, and verify connectivity to `<TAILSCALE_IP>` on port 22 (`nc -z <TAILSCALE_IP> 22`).
+2. Generate `~/.ssh/id_ed25519` silently if none exists (`ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`), then run `ssh-copy-id -i ~/.ssh/id_ed25519.pub <SERVER_USER>@<TAILSCALE_IP>` (pausing only for me to enter my main Mac's password once).
+3. Idempotently back up and add a concrete `Host main-mac` block to `~/.ssh/config` (`HostName <TAILSCALE_IP>`, `User <SERVER_USER>`, `IdentityFile ~/.ssh/id_ed25519`, `ServerAliveInterval 30`, `ServerAliveCountMax 3`, `TCPKeepAlive yes`) so VS Code Remote-SSH, Claude Desktop, and ChatGPT/Codex Desktop App all detect `main-mac` automatically.
+4. Verify passwordless SSH and remote tools in non-interactive shells:
+   `ssh -o BatchMode=yes main-mac "which tmux claude codex agy agent-dev && tmux -V"`
+5. Idempotently add matching zsh functions to `~/.zshrc` on the client Mac (safely quoting arguments with `printf '%q '` before forwarding over `ssh -t main-mac`) so every command behaves identically on every Mac:
+   - `s-new <project-name> [claude|codex|agy]` -> creates the new project folder + `git init` directly on `main-mac` and optionally opens its persistent agent session there.
+   - `s-claude [project]` -> attaches to the same live Claude session on `main-mac`.
+   - `s-codex [project]` -> attaches to the same live Codex session on `main-mac`.
+   - `s-agy [project]` -> attaches to the same live Antigravity session on `main-mac`.
+   - `s-projects` -> lists all projects stored on `main-mac`.
+   - `s-list` -> lists all active agent sessions on `main-mac`.
+   - `s-ssh` -> opens a plain shell on `main-mac`.
+6. Verify by running `s-projects` and `s-list` from the client Mac, then print a concise 4-line checklist showing how to connect the native GUI apps on that client Mac to `main-mac`:
+   - **VS Code:** Remote-SSH -> Connect to Host -> `main-mac` (open `<PROJECTS_DIR>/<project>`).
+   - **Claude Desktop:** Code tab -> Environment selector -> SSH -> Add `main-mac`.
+   - **ChatGPT / Codex Desktop App:** Settings -> Connections -> Connect to SSH host -> `main-mac`.
+   - **Antigravity:** Run `s-agy <project>` in Terminal (same `tmux` session) or open `antigravity.google.com` for Remote Control.
+  </script>
+
+  <script>
+    const MACS = {
+      main:   { id: 'main',   name: 'Mac mini',   shortName: 'mac-mini',   isLocal: true },
+      office: { id: 'office', name: 'Office Mac', shortName: 'office-mac', isLocal: false },
+      laptop: { id: 'laptop', name: 'Laptop Mac', shortName: 'laptop-mac', isLocal: false },
+    };
+
+    const AGENTS = {
+      claude: {
+        id: 'claude',
+        name: 'Claude Code',
+        prefix: 'claude',
+        cmd: 's-claude',
+        cli: 'claude',
+        accentHex: '#d97706',
+        badgeClass: 'bg-amber-50 border-amber-300 text-amber-900',
+        ringClass: 'ring-2 ring-amber-500 border-amber-600 bg-amber-50/70',
+        promptColor: 'text-amber-700',
+      },
+      codex: {
+        id: 'codex',
+        name: 'OpenAI Codex',
+        prefix: 'codex',
+        cmd: 's-codex',
+        cli: 'codex',
+        accentHex: '#059669',
+        badgeClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+        ringClass: 'ring-2 ring-emerald-500 border-emerald-600 bg-emerald-50/70',
+        promptColor: 'text-emerald-700',
+      },
+      agy: {
+        id: 'agy',
+        name: 'Antigravity',
+        prefix: 'antigravity',
+        cmd: 's-agy',
+        cli: 'agy',
+        accentHex: '#4f46e5',
+        badgeClass: 'bg-indigo-50 border-indigo-300 text-indigo-900',
+        ringClass: 'ring-2 ring-indigo-500 border-indigo-600 bg-indigo-50/70',
+        promptColor: 'text-indigo-700',
+      },
+    };
+
+    const state = {
+      activeMac: 'office',
+      clientDetached: false,
+      activeAgent: 'claude',
+      activeProject: 'my-saas',
+      projects: ['api-core', 'web-app', 'my-saas'],
+      activeTab: 'terminal',
+      activeStoryStep: null,
+      demoRunning: false,
+      demoTimerIds: [],
+      sessionLogs: {},
+    };
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function getSessionKey(project, agent) {
+      return `${project}::${agent}`;
+    }
+
+    function ensureSessionLog(project, agent) {
+      const key = getSessionKey(project, agent);
+      if (state.sessionLogs[key]) return state.sessionLogs[key];
+
+      const templates = {
+        claude: [
+          { type: 'system', text: `[tmux] claude-${project} active in ~/Projects/${project}` },
+          { type: 'user',   text: `Refactor auth middleware for token rotation.` },
+          { type: 'agent',  text: `Updated 3 files (+94 / -28). Ready on Mac mini.` },
+        ],
+        codex: [
+          { type: 'system', text: `[tmux] codex-${project} active in ~/Projects/${project}` },
+          { type: 'user',   text: `Add integration tests for webhook retries.` },
+          { type: 'agent',  text: `14 tests passed in 1.1s. Running in background.` },
+        ],
+        agy: [
+          { type: 'system', text: `[tmux] antigravity-${project} active in ~/Projects/${project}` },
+          { type: 'user',   text: `Build billing dashboard connected to API.` },
+          { type: 'agent',  text: `4 components built & synced with Remote Control.` },
+        ],
+      };
+
+      state.sessionLogs[key] = templates[agent].map((entry) => ({ ...entry }));
+      return state.sessionLogs[key];
+    }
+
+    function appendSessionLog(project, agent, entry) {
+      ensureSessionLog(project, agent).push(entry);
+    }
+
+    function selectMac(macId) {
+      const prevMac = state.activeMac;
+      state.activeMac = macId;
+      state.clientDetached = false;
+      state.activeStoryStep = null;
+
+      const mac = MACS[macId];
+      const agent = AGENTS[state.activeAgent];
+      const sessionName = `${agent.prefix}-${state.activeProject}`;
+
+      if (prevMac !== macId) {
+        appendSessionLog(state.activeProject, state.activeAgent, {
+          type: 'attach',
+          text: mac.isLocal
+            ? `↻ Switched locally to Mac mini — same '${sessionName}' screen.`
+            : `↻ Detached ${MACS[prevMac].shortName} → Attached from ${mac.shortName} (same screen).`,
+        });
+      }
+
+      renderAll(`${mac.name} → ${sessionName}`);
+    }
+
+    function selectAgent(agentId) {
+      state.activeAgent = agentId;
+      state.activeStoryStep = null;
+      const agent = AGENTS[agentId];
+      const sessionName = `${agent.prefix}-${state.activeProject}`;
+      renderAll(
+        state.clientDetached
+          ? `Mac mini background: ${sessionName}`
+          : `${MACS[state.activeMac].name} → ${sessionName}`
+      );
+    }
+
+    function selectProject(projectName) {
+      state.activeProject = projectName;
+      state.activeStoryStep = null;
+      const agent = AGENTS[state.activeAgent];
+      renderAll(`${MACS[state.activeMac].name} → ${agent.prefix}-${projectName}`);
+    }
+
+    function createProjectOnMainMac(rawName, autoOpenAgent = null) {
+      const cleaned = rawName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+      if (!cleaned || cleaned.includes('..')) {
+        showToast('Use letters, numbers, or dashes.', 'amber');
+        return null;
+      }
+
+      const exists = state.projects.includes(cleaned);
+      if (!exists) state.projects.push(cleaned);
+
+      state.activeProject = cleaned;
+      if (autoOpenAgent) state.activeAgent = autoOpenAgent;
+
+      const ag = AGENTS[state.activeAgent];
+      state.sessionLogs[getSessionKey(cleaned, state.activeAgent)] = [
+        { type: 'system', text: `$ s-new ${cleaned} ${ag.id}  (from ${MACS[state.activeMac].shortName})` },
+        { type: 'attach', text: `📁 Created ~/Projects/${cleaned} + git init on Mac mini` },
+        { type: 'agent',  text: `${ag.name} ready inside ${ag.prefix}-${cleaned}.` },
+      ];
+
+      renderAll(`Created ~/Projects/${cleaned} on Mac mini`);
+
+      requestAnimationFrame(() => {
+        const chip = document.querySelector(`[data-project-chip="${cleaned}"]`);
+        if (chip) chip.classList.add('animate-project-pop');
+      });
+
+      showToast(exists ? `Opened ~/Projects/${cleaned}` : `Created ~/Projects/${cleaned} on Mac mini!`, 'sky');
+      return cleaned;
+    }
+
+    function handleCreateProject(event) {
+      event.preventDefault();
+      const input = document.getElementById('new-project-input');
+      if (!input.value.trim()) {
+        input.focus();
+        showToast('Type a project name first (e.g. billing-api).', 'amber');
+        return;
+      }
+      state.clientDetached = false;
+      if (createProjectOnMainMac(input.value)) input.value = '';
+    }
+
+    function handleTerminalPrompt(event) {
+      event.preventDefault();
+      const input = document.getElementById('term-prompt-input');
+      const text = input.value.trim();
+      if (!text) return;
+      sendQuickPrompt(text);
+      input.value = '';
+    }
+
+    function sendQuickPrompt(promptText) {
+      state.clientDetached = false;
+      const agent = AGENTS[state.activeAgent];
+      const mac = MACS[state.activeMac];
+
+      appendSessionLog(state.activeProject, state.activeAgent, {
+        type: 'user',
+        text: `${promptText}  (${mac.shortName})`,
+      });
+      appendSessionLog(state.activeProject, state.activeAgent, {
+        type: 'agent',
+        text: `Done in ~/Projects/${state.activeProject} on Mac mini. Switch Macs to verify!`,
+      });
+
+      renderAll(`Saved in ${agent.prefix}-${state.activeProject}`);
+    }
+
+    // Accessible WAI-ARIA tab switching with arrow keys + find-in-page support
+    function switchPanelTab(tabName) {
+      state.activeTab = tabName;
+      const termPanel = document.getElementById('panel-terminal');
+      const guiPanel = document.getElementById('panel-gui');
+      const termBtn = document.getElementById('tab-btn-terminal');
+      const guiBtn = document.getElementById('tab-btn-gui');
+
+      const isTerm = tabName === 'terminal';
+
+      termBtn.setAttribute('aria-selected', String(isTerm));
+      termBtn.tabIndex = isTerm ? 0 : -1;
+      termBtn.className = isTerm
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-900 bg-white shadow-sm cursor-pointer transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 cursor-pointer transition-colors';
+
+      guiBtn.setAttribute('aria-selected', String(!isTerm));
+      guiBtn.tabIndex = !isTerm ? 0 : -1;
+      guiBtn.className = !isTerm
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-900 bg-white shadow-sm cursor-pointer transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 cursor-pointer transition-colors';
+
+      if (isTerm) {
+        termPanel.removeAttribute('hidden');
+        termPanel.tabIndex = 0;
+        guiPanel.setAttribute('hidden', 'until-found');
+        guiPanel.removeAttribute('tabindex');
+      } else {
+        guiPanel.removeAttribute('hidden');
+        guiPanel.tabIndex = 0;
+        termPanel.setAttribute('hidden', 'until-found');
+        termPanel.removeAttribute('tabindex');
+      }
+    }
+
+    // Storyboard steps (clickable individually or auto-played)
+    const STORY_STEPS = [
+      () => {
+        switchPanelTab('terminal');
+        state.activeMac = 'office';
+        state.clientDetached = false;
+        createProjectOnMainMac('pulse-app', 'claude');
+      },
+      () => {
+        switchPanelTab('terminal');
+        state.activeMac = 'office';
+        state.activeAgent = 'claude';
+        state.clientDetached = false;
+        appendSessionLog('pulse-app', 'claude', { type: 'user', text: 'Build REST endpoints for workspaces.' });
+        appendSessionLog('pulse-app', 'claude', { type: 'agent', text: 'Generated routes & running watcher on Mac mini...' });
+        renderAll('Step 2: Office Mac → Mac mini (Live)');
+      },
+      () => {
+        state.activeMac = 'office';
+        state.clientDetached = true;
+        appendSessionLog('pulse-app', 'claude', { type: 'system', text: '🚶 Left office (Ctrl+B, D) — all 3 AI pods keep running on Mac mini.' });
+        renderAll('Step 3: Detached — Mac mini keeps pods LIVE');
+      },
+      () => {
+        state.activeMac = 'laptop';
+        state.activeAgent = 'claude';
+        state.clientDetached = false;
+        appendSessionLog('pulse-app', 'claude', { type: 'attach', text: '🚀 Laptop Mac attached — exact same screen restored!' });
+        renderAll('Step 4: Laptop Mac → Exact same session!');
+      },
+    ];
+
+    function runStoryStep(idx) {
+      stopDemo();
+      state.activeStoryStep = idx;
+      STORY_STEPS[idx]();
+      highlightStoryStep(idx);
+    }
+
+    function highlightStoryStep(activeIdx) {
+      for (let i = 0; i < 4; i++) {
+        const el = document.getElementById(`story-step-${i}`);
+        el.classList.remove('ring-2', 'ring-sky-500', 'border-sky-600', 'bg-sky-50');
+        if (i === activeIdx) {
+          el.classList.add('ring-2', 'ring-sky-500', 'border-sky-600', 'bg-sky-50');
+        }
+      }
+    }
+
+    function toggleDemo() {
+      if (state.demoRunning) stopDemo();
+      else startDemo();
+    }
+
+    function startDemo() {
+      stopDemo();
+      state.demoRunning = true;
+      document.getElementById('demo-icon-play').classList.add('hidden');
+      document.getElementById('demo-icon-stop').classList.remove('hidden');
+      document.getElementById('demo-btn-label').textContent = 'Stop Story';
+
+      const stepMs = 2800;
+      STORY_STEPS.forEach((fn, idx) => {
+        const tid = setTimeout(() => {
+          if (!state.demoRunning) return;
+          state.activeStoryStep = idx;
+          fn();
+          highlightStoryStep(idx);
+        }, idx * stepMs);
+        state.demoTimerIds.push(tid);
+      });
+
+      const endTid = setTimeout(() => {
+        state.demoRunning = false;
+        document.getElementById('demo-icon-play').classList.remove('hidden');
+        document.getElementById('demo-icon-stop').classList.add('hidden');
+        document.getElementById('demo-btn-label').textContent = 'Replay Story';
+        showToast('Story complete! Click any node to explore.', 'emerald');
+      }, STORY_STEPS.length * stepMs + 800);
+      state.demoTimerIds.push(endTid);
+    }
+
+    function stopDemo() {
+      state.demoTimerIds.forEach((id) => clearTimeout(id));
+      state.demoTimerIds = [];
+      state.demoRunning = false;
+      document.getElementById('demo-icon-play').classList.remove('hidden');
+      document.getElementById('demo-icon-stop').classList.add('hidden');
+      document.getElementById('demo-btn-label').textContent = 'Play Story';
+    }
+
+    function renderAll(statusOverride = null) {
+      const mac = MACS[state.activeMac];
+      const agent = AGENTS[state.activeAgent];
+      const sessionName = `${agent.prefix}-${state.activeProject}`;
+
+      highlightStoryStep(state.activeStoryStep);
+
+      const pillText = document.getElementById('status-pill-text');
+      const pillDot = document.getElementById('status-pill-dot');
+      if (statusOverride) pillText.textContent = statusOverride;
+      pillDot.style.backgroundColor = state.clientDetached ? '#e11d48' : agent.accentHex;
+
+      // Mac cards
+      Object.keys(MACS).forEach((id) => {
+        const card = document.getElementById(`mac-card-${id}`);
+        const label = card.querySelector('.mac-active-label');
+        const isSelected = id === state.activeMac && !state.clientDetached;
+
+        card.classList.remove('ring-2', 'ring-sky-500', 'border-sky-600', 'bg-sky-50/70', 'opacity-60');
+        if (state.clientDetached && id === state.activeMac) {
+          card.classList.add('opacity-60');
+          label.classList.remove('hidden');
+          label.textContent = '○ DETACHED';
+          label.className = 'mac-active-label text-[11px] font-mono font-bold mt-0.5 text-rose-700';
+        } else if (isSelected) {
+          card.classList.add('ring-2', 'ring-sky-500', 'border-sky-600', 'bg-sky-50/70');
+          label.classList.remove('hidden');
+          label.textContent = '● ACTIVE';
+          label.className = 'mac-active-label text-[11px] font-mono font-bold mt-0.5 text-sky-700';
+        } else {
+          label.classList.add('hidden');
+        }
+      });
+
+      // Center Bridge status
+      const modeBadge = document.getElementById('transport-mode-badge');
+      const bridgeCaption = document.getElementById('bridge-caption');
+      const tailscaleBox = document.getElementById('bridge-tailscale');
+      const sshBox = document.getElementById('bridge-ssh');
+
+      if (state.clientDetached) {
+        modeBadge.textContent = 'Detached • Mac mini Live';
+        modeBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-rose-100 text-rose-800 border border-rose-300';
+        bridgeCaption.textContent = 'Pods keep running on Mac mini';
+        tailscaleBox.classList.add('opacity-55');
+        sshBox.classList.add('opacity-55');
+      } else if (mac.isLocal) {
+        modeBadge.textContent = 'Direct Local (Zero Hop)';
+        modeBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300';
+        bridgeCaption.textContent = 'Direct on Mac mini';
+        tailscaleBox.classList.add('opacity-60');
+        sshBox.classList.add('opacity-60');
+      } else {
+        modeBadge.textContent = 'Tailscale + SSH';
+        modeBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-sky-100 text-sky-800 border border-sky-300';
+        bridgeCaption.textContent = 'Keystrokes only → Native speed';
+        tailscaleBox.classList.remove('opacity-55', 'opacity-60');
+        sshBox.classList.remove('opacity-55', 'opacity-60');
+      }
+
+      // Project folders
+      const projectsList = document.getElementById('projects-list');
+      projectsList.innerHTML = '';
+      state.projects.forEach((proj) => {
+        const isActive = proj === state.activeProject;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-project-chip', proj);
+        btn.onclick = () => selectProject(proj);
+        btn.className = isActive
+          ? 'inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-sky-100 border-2 border-sky-600 text-xs font-mono font-bold text-sky-900 cursor-pointer transition-colors'
+          : 'inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border-2 border-slate-300 hover:border-slate-500 text-xs font-mono font-medium text-slate-700 cursor-pointer transition-colors';
+        btn.innerHTML = `<span aria-hidden="true">${isActive ? '📂' : '📁'}</span>${escapeHtml(proj)}`;
+        projectsList.appendChild(btn);
+      });
+
+      // 3 AI Agent pods
+      Object.values(AGENTS).forEach((ag) => {
+        const card = document.getElementById(`agent-card-${ag.id}`);
+        const cmdEl = document.getElementById(`agent-cmd-${ag.id}`);
+        const attachEl = document.getElementById(`agent-attach-${ag.id}`);
+
+        cmdEl.textContent = `${ag.cmd} ${state.activeProject}`;
+        card.classList.remove(
+          'ring-2',
+          'ring-amber-500', 'border-amber-600', 'bg-amber-50/70',
+          'ring-emerald-500', 'border-emerald-600', 'bg-emerald-50/70',
+          'ring-indigo-500', 'border-indigo-600', 'bg-indigo-50/70'
+        );
+
+        if (ag.id === state.activeAgent) {
+          ag.ringClass.split(' ').forEach((cls) => card.classList.add(cls));
+          attachEl.textContent = state.clientDetached ? 'bg (alive)' : `← ${mac.shortName}`;
+          attachEl.className = state.clientDetached
+            ? 'text-[10px] font-mono font-semibold text-amber-800 mt-0.5'
+            : 'text-[10px] font-mono font-bold text-sky-800 mt-0.5';
+        } else {
+          attachEl.textContent = 'bg (alive)';
+          attachEl.className = 'text-[10px] font-mono text-slate-600 mt-0.5';
+        }
+      });
+
+      // Terminal header & bars
+      document.getElementById('terminal-window-title').textContent = state.clientDetached
+        ? `mac-mini (background) — ${sessionName}`
+        : `${mac.shortName} — ${agent.cmd} ${state.activeProject}`;
+
+      const tmuxBar = document.getElementById('tmux-status-bar');
+      tmuxBar.className = `px-4 sm:px-6 py-1.5 border-b flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] font-semibold ${agent.badgeClass}`;
+      document.getElementById('tmux-bar-session').textContent = `[${sessionName}]`;
+      document.getElementById('tmux-bar-dir').textContent = `~/Projects/${state.activeProject}`;
+      document.getElementById('tmux-bar-client').textContent = state.clientDetached
+        ? '0 clients (detached)'
+        : `attached: ${mac.shortName}`;
+
+      const prefixEl = document.getElementById('term-input-prefix');
+      prefixEl.textContent = `${agent.cli} ❯`;
+      prefixEl.className = `font-mono text-xs font-bold shrink-0 ${agent.promptColor}`;
+
+      // Terminal log (Light Mode)
+      const logContainer = document.getElementById('terminal-log');
+      logContainer.innerHTML = ensureSessionLog(state.activeProject, state.activeAgent)
+        .map((entry) => {
+          const safe = escapeHtml(entry.text);
+          if (entry.type === 'system') return `<div class="text-slate-600">${safe}</div>`;
+          if (entry.type === 'attach') return `<div class="text-sky-900 bg-sky-50 border border-sky-300 rounded-lg px-2.5 py-1 font-medium">${safe}</div>`;
+          if (entry.type === 'user') return `<div class="text-slate-900 font-semibold"><span class="${agent.promptColor} font-bold mr-2">❯</span>${safe}</div>`;
+          return `<div class="text-slate-800 pl-4 border-l-2 border-slate-300">${safe}</div>`;
+        })
+        .join('') +
+        `<div class="flex items-center gap-2 pt-1"><span class="${agent.promptColor} font-bold">${agent.cli} ❯</span><span class="inline-block w-2 h-3.5 bg-slate-800 cursor-blink"></span></div>`;
+
+      logContainer.scrollTop = logContainer.scrollHeight;
+
+      document.querySelectorAll('.gui-proj-name').forEach((el) => {
+        el.textContent = state.activeProject;
+      });
+
+      requestAnimationFrame(drawArchitecturePaths);
+    }
+
+    // Dynamic SVG Flow Lines & Packets (High-contrast light mode strokes)
+    let activePathElements = [];
+    let packetProgress = 0;
+
+    function getRelativeAnchor(el, containerRect, side) {
+      const r = el.getBoundingClientRect();
+      return {
+        x: side === 'right' ? r.right - containerRect.left : r.left - containerRect.left,
+        y: r.top - containerRect.top + r.height / 2,
+      };
+    }
+
+    function createCurvePath(p1, p2) {
+      const dx = Math.abs(p2.x - p1.x) * 0.5;
+      return `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`;
+    }
+
+    function drawArchitecturePaths() {
+      const svg = document.getElementById('architecture-svg');
+      const container = document.getElementById('diagram-container');
+      const bridgeEl = document.getElementById('transport-bridge');
+      if (!svg || !container || !bridgeEl || window.innerWidth < 1024) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const bridgeLeft = getRelativeAnchor(bridgeEl, containerRect, 'left');
+      const bridgeRight = getRelativeAnchor(bridgeEl, containerRect, 'right');
+
+      const inactiveGroup = document.getElementById('svg-inactive-paths');
+      const activeGroup = document.getElementById('svg-active-paths');
+      const packetsGroup = document.getElementById('svg-packets');
+
+      inactiveGroup.innerHTML = '';
+      activeGroup.innerHTML = '';
+      packetsGroup.innerHTML = '';
+      activePathElements = [];
+
+      const activeAgentObj = AGENTS[state.activeAgent];
+      const strokeColor = activeAgentObj.accentHex;
+
+      const addConnection = (p1, p2, isActive) => {
+        const d = createCurvePath(p1, p2);
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+
+        if (isActive) {
+          const halo = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          halo.setAttribute('d', d);
+          halo.setAttribute('fill', 'none');
+          halo.setAttribute('stroke', strokeColor);
+          halo.setAttribute('stroke-width', '6');
+          halo.setAttribute('stroke-opacity', '0.16');
+          activeGroup.appendChild(halo);
+
+          path.setAttribute('stroke', strokeColor);
+          path.setAttribute('stroke-width', '2.5');
+          path.setAttribute('class', 'tunnel-active-dash');
+          activeGroup.appendChild(path);
+          activePathElements.push(path);
+        } else {
+          path.setAttribute('stroke', '#cbd5e1');
+          path.setAttribute('stroke-width', '1.5');
+          path.setAttribute('stroke-dasharray', '4 6');
+          inactiveGroup.appendChild(path);
+        }
+      };
+
+      Object.keys(MACS).forEach((macId) => {
+        const el = document.getElementById(`mac-card-${macId}`);
+        if (el) addConnection(getRelativeAnchor(el, containerRect, 'right'), bridgeLeft, !state.clientDetached && macId === state.activeMac);
+      });
+
+      Object.keys(AGENTS).forEach((agentId) => {
+        const el = document.getElementById(`agent-card-${agentId}`);
+        if (el) addConnection(bridgeRight, getRelativeAnchor(el, containerRect, 'left'), !state.clientDetached && agentId === state.activeAgent);
+      });
+
+      if (!reducedMotion && !state.clientDetached && activePathElements.length > 0) {
+        activePathElements.forEach((pathEl) => {
+          for (let i = 0; i < 2; i++) {
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('r', i === 0 ? '4.5' : '3.5');
+            circle.setAttribute('fill', i === 0 ? '#0f172a' : strokeColor);
+            circle.setAttribute('stroke', '#ffffff');
+            circle.setAttribute('stroke-width', '1.5');
+            circle.dataset.offset = String(i * 0.5);
+            circle._targetPath = pathEl;
+            packetsGroup.appendChild(circle);
+          }
+        });
+      }
+    }
+
+    function animatePackets() {
+      if (reducedMotion) return;
+      packetProgress = (packetProgress + 0.0085) % 1;
+      const packetsGroup = document.getElementById('svg-packets');
+      if (packetsGroup && packetsGroup.children.length > 0) {
+        Array.from(packetsGroup.children).forEach((circle) => {
+          const path = circle._targetPath;
+          if (!path) return;
+          try {
+            const totalLen = path.getTotalLength();
+            const t = (packetProgress + parseFloat(circle.dataset.offset || '0')) % 1;
+            const pt = path.getPointAtLength(t * totalLen);
+            circle.setAttribute('cx', pt.x);
+            circle.setAttribute('cy', pt.y);
+          } catch (_) {}
+        });
+      }
+      requestAnimationFrame(animatePackets);
+    }
+
+    let copyResetTimeout = null;
+    function copySetupPrompt() {
+      const promptEl = document.getElementById('embedded-setup-prompt');
+      const promptText = promptEl ? promptEl.textContent.trim() : '';
+      if (!promptText) return;
+
+      const onSuccess = () => {
+        const label = document.getElementById('copy-prompt-label');
+        label.textContent = '✓ Prompt Copied!';
+        if (copyResetTimeout) clearTimeout(copyResetTimeout);
+        copyResetTimeout = setTimeout(() => {
+          label.textContent = 'Copy Setup Prompt';
+        }, 2200);
+        showToast('Setup prompt copied to clipboard!', 'emerald');
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(promptText).then(onSuccess, () => fallbackCopyPrompt(promptText, onSuccess));
+      } else {
+        fallbackCopyPrompt(promptText, onSuccess);
+      }
+    }
+
+    function fallbackCopyPrompt(text, onSuccess) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        onSuccess();
+      } catch (_) {
+        showToast('Could not access clipboard.', 'amber');
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(message, tone = 'emerald') {
+      const toast = document.getElementById('toast');
+      const colors = { emerald: 'bg-emerald-400', sky: 'bg-sky-400', amber: 'bg-amber-400' };
+      document.getElementById('toast-dot').className = `w-2 h-2 rounded-full ${colors[tone] || colors.emerald}`;
+      document.getElementById('toast-message').textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll('Office Mac → claude-my-saas');
+
+      // Keyboard arrow support for accessible tablist
+      const tabs = [
+        { name: 'terminal', el: document.getElementById('tab-btn-terminal') },
+        { name: 'gui', el: document.getElementById('tab-btn-gui') },
+      ];
+      tabs.forEach((tab, idx) => {
+        tab.el.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const next = tabs[(idx + 1) % tabs.length];
+            switchPanelTab(next.name);
+            next.el.focus();
+          }
+        });
+      });
+
+      // Sync tab when browser find-in-page reveals hidden="until-found" panel
+      document.getElementById('panel-terminal').addEventListener('beforematch', () => switchPanelTab('terminal'));
+      document.getElementById('panel-gui').addEventListener('beforematch', () => switchPanelTab('gui'));
+
+      window.addEventListener('resize', drawArchitecturePaths);
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(drawArchitecturePaths);
+        const container = document.getElementById('diagram-container');
+        if (container) ro.observe(container);
+      }
+
+      animatePackets();
+    });
+  </script>
+</body>
+</html>
